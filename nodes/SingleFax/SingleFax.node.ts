@@ -13,6 +13,7 @@ import {
   createClient,
   downloadPublicHttps,
   quoteBody,
+  receivedFaxPath,
   sendFax,
   sendIdempotencyKey,
   SingleFaxApiError,
@@ -28,7 +29,7 @@ export class SingleFax implements INodeType {
     name: 'singleFax',
     icon: singlefaxIcon,
     group: ['transform'],
-    version: 1,
+    version: [1, 2],
     subtitle: '={{$parameter["operation"]}}',
     description: `Send a fax, check status, or read the inbox. ${PHI_NOTICE}`,
     defaults: { name: 'SingleFax' },
@@ -44,10 +45,24 @@ export class SingleFax implements INodeType {
         default: '',
       },
       {
+        displayName: 'Resource',
+        name: 'resource',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { '@version': [2] } },
+        default: 'fax',
+        options: [
+          { name: 'Account', value: 'account' },
+          { name: 'Fax', value: 'fax' },
+          { name: 'Inbox', value: 'inbox' },
+        ],
+      },
+      {
         displayName: 'Operation',
         name: 'operation',
         type: 'options',
         noDataExpression: true,
+        displayOptions: { show: { '@version': [1] } },
         default: 'send',
         options: [
           { name: 'Get Credits', value: 'credits', action: 'Get credits' },
@@ -55,6 +70,42 @@ export class SingleFax implements INodeType {
           { name: 'List Received Faxes', value: 'listReceived', action: 'List received faxes' },
           { name: 'Quote Fax', value: 'quote', action: 'Quote a fax' },
           { name: 'Send Fax', value: 'send', action: 'Send a fax' },
+        ],
+      },
+      {
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { '@version': [2], resource: ['fax'] } },
+        default: 'quote',
+        options: [
+          { name: 'Get Fax Status', value: 'status', action: 'Get fax status' },
+          { name: 'Quote', value: 'quote', action: 'Quote a fax' },
+          { name: 'Send', value: 'send', action: 'Send a fax' },
+        ],
+      },
+      {
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { '@version': [2], resource: ['inbox'] } },
+        default: 'listReceived',
+        options: [
+          { name: 'Get Received Fax', value: 'getReceived', action: 'Get a received fax' },
+          { name: 'List Received Faxes', value: 'listReceived', action: 'List received faxes' },
+        ],
+      },
+      {
+        displayName: 'Operation',
+        name: 'operation',
+        type: 'options',
+        noDataExpression: true,
+        displayOptions: { show: { '@version': [2], resource: ['account'] } },
+        default: 'credits',
+        options: [
+          { name: 'Get Credits', value: 'credits', action: 'Get credits' },
         ],
       },
       {
@@ -70,6 +121,7 @@ export class SingleFax implements INodeType {
       {
         displayName: 'File Source',
         name: 'source',
+        required: true,
         type: 'options',
         default: 'binary',
         options: [
@@ -81,6 +133,7 @@ export class SingleFax implements INodeType {
       {
         displayName: 'Binary Property',
         name: 'binaryPropertyName',
+        required: true,
         type: 'string',
         default: 'data',
         description: 'Name of the binary property that holds the file',
@@ -89,6 +142,7 @@ export class SingleFax implements INodeType {
       {
         displayName: 'File URL',
         name: 'fileUrl',
+        required: true,
         type: 'string',
         default: '',
         description: 'Public https URL of the original file. Do not convert it to PDF first.',
@@ -110,9 +164,37 @@ export class SingleFax implements INodeType {
         displayOptions: { show: { operation: ['status'] } },
       },
       {
+        displayName: 'Received Fax ID',
+        name: 'receivedFaxId',
+        type: 'string',
+        required: true,
+        default: '',
+        description: 'Inbox ID from the received event or polling item',
+        displayOptions: { show: { operation: ['getReceived'] } },
+      },
+      {
+        displayName: 'Options',
+        name: 'options',
+        type: 'collection',
+        placeholder: 'Add Option',
+        default: {},
+        displayOptions: { show: { operation: ['getReceived'] } },
+        options: [
+          {
+            displayName: 'Transcript Offset',
+            name: 'offset',
+            type: 'number',
+            default: 0,
+            typeOptions: { minValue: 0 },
+          },
+        ],
+      },
+      {
         displayName: 'Pages',
         name: 'pages',
+        required: true,
         type: 'number',
+        typeOptions: { minValue: 0 },
         default: 0,
         description: 'Assumed billable pages. Leave 0 to let SingleFax assume the default.',
         displayOptions: { show: { operation: ['quote'] } },
@@ -146,7 +228,7 @@ export class SingleFax implements INodeType {
     if (!apiKey.trim()) {
       throw new NodeOperationError(this.getNode(), 'SingleFax API key is required')
     }
-    const client = createClient({ apiKey })
+    const client = createClient({ apiKey, teamId: String(credentials.teamId || '') })
 
     for (let i = 0; i < items.length; i++) {
       try {
@@ -184,6 +266,10 @@ export class SingleFax implements INodeType {
           })
         } else if (operation === 'credits') {
           json = await client.request<IDataObject>({ method: 'GET', path: '/api/v1/credits' })
+        } else if (operation === 'getReceived') {
+          const id = this.getNodeParameter('receivedFaxId', i) as string
+          const options = this.getNodeParameter('options', i, {}) as { offset?: number }
+          json = await client.request<IDataObject>({ method: 'GET', path: receivedFaxPath(id, options.offset ?? 0) })
         } else if (operation === 'listReceived') {
           const limit = this.getNodeParameter('limit', i) as number
           const cursor = String(this.getNodeParameter('cursor', i) || '')

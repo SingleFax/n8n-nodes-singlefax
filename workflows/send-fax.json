@@ -1,37 +1,98 @@
 {
-  "name": "Send a fax with SingleFax",
+  "name": "Send a text document with SingleFax",
   "nodes": [
     {
       "parameters": {},
       "id": "8f0c1a2e-6b4d-4e1a-9c3f-1a2b3c4d5e6f",
-      "name": "When clicking Test workflow",
+      "name": "Run manually",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [0, 0]
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "name": "Write note",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "text",
+              "name": "note",
+              "type": "string",
+              "value": "SingleFax workflow test. No reply is required."
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Create text file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "note",
+        "options": {
+          "fileName": "note.txt"
+        }
+      }
     },
     {
       "parameters": {
         "operation": "send",
-        "to": "+14155552671",
+        "to": "",
         "source": "binary",
         "binaryPropertyName": "data",
-        "cover": false
+        "cover": false,
+        "resource": "fax"
       },
       "id": "9a1b2c3d-4e5f-6789-abcd-ef0123456789",
       "name": "Send Fax",
       "type": "@singlefax/n8n-nodes-singlefax.singleFax",
-      "typeVersion": 1,
-      "position": [280, 0],
-      "credentials": {
-        "singleFaxApi": {
-          "id": "",
-          "name": "SingleFax API"
-        }
-      }
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
     }
   ],
   "connections": {
-    "When clicking Test workflow": {
+    "Run manually": {
+      "main": [
+        [
+          {
+            "node": "Write note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write note": {
+      "main": [
+        [
+          {
+            "node": "Create text file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create text file": {
       "main": [
         [
           {
@@ -43,8 +104,8 @@
       ]
     }
   },
-  "pinData": {},
-  "meta": {
-    "templateCredsSetupCompleted": false
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
   }
 }

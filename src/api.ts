@@ -236,12 +236,15 @@ function formatError(status: number, body: unknown): string {
   return `HTTP ${status}`
 }
 
-export function createClient(opts: { apiKey: string; fetch?: FetchLike; origin?: string }) {
+export function createClient(opts: { apiKey: string; teamId?: string; fetch?: FetchLike; origin?: string }) {
   const doFetch = opts.fetch ?? fetch
   const origin = opts.origin ?? SINGLEFAX_API_ORIGIN
 
   async function request<T>(input: ApiRequest): Promise<T> {
     const built = buildRequest(opts.apiKey, input, origin)
+    if (opts.teamId?.trim() && /^\/api\/v1\/received-faxes(?:[/?]|$)/.test(input.path)) {
+      built.headers['x-singlefax-team'] = opts.teamId.trim()
+    }
     const res = await doFetch(built.url, {
       method: built.method,
       headers: built.headers,
@@ -261,6 +264,13 @@ export function createClient(opts: { apiKey: string; fetch?: FetchLike; origin?:
   }
 
   return { request }
+}
+
+export function receivedFaxPath(id: string, offset: number): string {
+  const value = id.trim()
+  if (!value || value === '.' || value === '..') throw new Error('Received fax ID is required')
+  const query = Number.isSafeInteger(offset) && offset > 0 ? `?offset=${offset}` : ''
+  return `/api/v1/received-faxes/${encodeURIComponent(value)}${query}`
 }
 
 export async function sendFax(

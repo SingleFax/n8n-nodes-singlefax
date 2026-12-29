@@ -1,0 +1,49 @@
+{
+  "name": "Fetch a released inbox fax",
+  "nodes": [
+    {
+      "name": "Fax Received",
+      "type": "@singlefax/n8n-nodes-singlefax.singleFaxDelivered",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "event": "received"
+      }
+    },
+    {
+      "name": "Get Received Fax",
+      "type": "@singlefax/n8n-nodes-singlefax.singleFax",
+      "typeVersion": 2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "operation": "getReceived",
+        "receivedFaxId": "={{ $json.data.id }}",
+        "options": {},
+        "resource": "inbox"
+      }
+    }
+  ],
+  "connections": {
+    "Fax Received": {
+      "main": [
+        [
+          {
+            "node": "Get Received Fax",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

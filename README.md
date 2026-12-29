@@ -1,48 +1,34 @@
 # SingleFax for n8n
 
-Send a fax from an n8n workflow. Quote, status, credits, and the received-fax inbox use the same API key. You are charged only when delivery succeeds.
+Get a price before sending, submit a file, check delivery and react to incoming faxes. This integration is for ordinary fax only. **Keep protected health information out of n8n.** SingleFax Secure Mode is available on the website.
 
-This is not Secure Mode. Do not send protected health information. HIPAA stays on the SingleFax website.
+## Install and connect
 
-## Nodes
+1. On self-hosted n8n open **Settings → Community nodes → Install** and enter `@singlefax/n8n-nodes-singlefax`. Cloud installation depends on n8n verification.
+2. Create a key in [SingleFax API keys](https://singlefax.com/dashboard/api-keys). Choose only the permissions your workflow needs. Create a **SingleFax API** credential in n8n, paste the key and save. The connection test validates the credential without reading any fax. A successful test does not grant extra scopes.
+3. For a team inbox, set **Inbox Team ID** to the workspace ID displayed beside the inbound endpoint. Leave it empty for a personal inbox. Configure **Webhook Signing Secret** only for a webhook trigger.
 
-| Node | What it does |
-| --- | --- |
-| SingleFax | Send Fax, Get Fax Status, Quote Fax, Get Credits, List Received Faxes |
-| SingleFax Received Fax | Polls the inbox. The first run records faxes already there and does not emit them. |
-| SingleFax Fax Delivered | Webhook for `fax.delivered` and `fax.failed`. Verifies `SingleFax-Signature`. |
+| Resource | Operation | Scope |
+| --- | --- | --- |
+| Fax | Quote, Get Fax Status | `fax:read` |
+| Fax | Send | `fax:send` with a live key |
+| Account | Get Credits | `credits:read` |
+| Inbox | List Received Faxes, Get Received Fax, polling trigger | `inbox:read` |
 
-Send Fax takes the binary file from the previous node, or a public `https` URL. It uploads the original file, then creates the fax. Do not convert the file to PDF first.
+## Workflows
 
-## Credential
+- [Quote a three-page fax](workflows/quote.json) uses a reserved example number. The result includes billable pages and subtotal in cents. No fax is sent. To use it as an AI Agent tool, connect SingleFax to the Tool port, choose **Fax → Quote**, set the number and pages, and use a read-only credential.
+- [Create and send a text file](workflows/send-fax.json) requires a destination you control. Enter it in international format and review the document before running. Replace the first two processing steps with a file source that supplies binary `data`, or use a public HTTPS URL. Upload the original file, up to 10 MB. A cover page is optional. Some destinations charge when dialing starts. If the result is `awaiting_payment`, finish checkout first. Pass the order `id` to **Get Fax Status**. A queued order is not a delivery confirmation.
+- [Receive and fetch](workflows/receive-fax.json) connects the signed **Fax Received** event to **Inbox → Get Received Fax** using `{{ $json.data.id }}`. Select the credential on both nodes. The detail response may include a time-limited document URL and a transcript slice. Protect execution logs and avoid saving sensitive output. Use **Transcript Offset** for subsequent slices. Stop on lost access (403 or 404).
 
-Create an API key at https://singlefax.com/dashboard.
+## Webhook setup
 
-| Operation | Scope |
-| --- | --- |
-| Send Fax | `fax:send` |
-| Get Fax Status, Quote Fax | `fax:read` |
-| List Received Faxes, On Received Fax | `inbox:read` |
-| Get Credits | `credits:read` |
+1. Copy the SingleFax Webhook production URL on a public HTTPS n8n instance. Choose **Fax Received** for the inbox or **Delivery Status** for outbound results.
+2. At [Dashboard → Webhooks](https://singlefax.com/dashboard/webhooks), add the URL in the correct workspace. Choose `fax.received` for the inbox or the outbound event set for `fax.delivered` and `fax.failed`. Use a separate endpoint and credential per signing secret.
+3. Copy the one-time signing secret into the credential and publish the workflow. The trigger checks the signature on the raw request body and ignores other events. Existing delivery workflows keep their previous behavior.
 
-The key stays in the n8n credential. This package does not contain one.
+Only released, accessible, non-Secure inbox documents qualify. The event carries an opaque inbox ID. The trigger acknowledges receipt before downstream processing, so retry a failed fetch separately. Deduplicate side effects on the event `id` across retries. A polling item uses its own `id` for lookup. **SingleFax Received Fax** records the first 50 inbox items without emitting them and polls the latest 50 on subsequent runs. For busy inboxes, reconcile with **List Received Faxes** using the next cursor and filter for released receipts.
 
-## Delivery trigger
+## Development
 
-1. Activate the workflow so n8n shows the production webhook URL.
-2. Add that URL at https://singlefax.com/dashboard/webhooks.
-3. Enable `fax.delivered` and `fax.failed`.
-4. Paste the signing secret (`whsec_…`, shown once) into the credential field **Webhook Signing Secret**.
-
-The node checks the HMAC over the raw request body. Other event types are acknowledged and do not start the workflow.
-
-## Install
-
-- Self-hosted n8n: Settings → Community nodes → install `@singlefax/n8n-nodes-singlefax`.
-- n8n Cloud: the node appears in the nodes panel after n8n verifies it.
-
-Example workflow: [`workflows/send-fax.json`](workflows/send-fax.json). Replace the destination number and attach your own file.
-
-## Release
-
-Merging to `main` runs tests, bumps the patch version if npm is behind, commits `chore(n8n): x.y.z [skip ci]`, and publishes with GitHub Actions provenance. Push a `vX.Y.Z` tag to publish that exact version without a patch bump. Manual publish: Actions → Publish → Run workflow with **publish** checked.
+Run `npm ci`, `npm run typecheck`, `npm test` and `npm run build`. Version 2 groups actions by resource. Existing version 1 workflows keep their original parameters. Changes to package files on main publish through GitHub Actions with npm provenance. See the [API guide](https://singlefax.com/developers.md) and [MIT license](LICENSE).

@@ -23,7 +23,14 @@ export class SingleFaxApi implements ICredentialType {
       typeOptions: { password: true },
       default: '',
       required: true,
-      description: 'Dashboard API key. Send and status need fax:send and fax:read. Inbox needs inbox:read. Credits need credits:read.',
+      description: 'Dashboard API key. Send needs fax:send. Status and quote need fax:read. Inbox needs inbox:read. Credits need credits:read.',
+    },
+    {
+      displayName: 'Inbox Team ID',
+      name: 'teamId',
+      type: 'string',
+      default: '',
+      description: 'For a team inbox, copy the workspace ID shown beside the dashboard webhook. Leave blank for personal inboxes.',
     },
     {
       displayName: 'Webhook Signing Secret',
@@ -31,7 +38,7 @@ export class SingleFaxApi implements ICredentialType {
       type: 'string',
       typeOptions: { password: true },
       default: '',
-      description: 'whsec_… shown once when you add the delivery trigger URL under Dashboard → Webhooks. Leave blank if you only send or poll.',
+      description: 'whsec_… shown once when you add the trigger URL under Dashboard → Webhooks. Leave blank if you only send or poll.',
     },
   ]
 
@@ -47,7 +54,7 @@ export class SingleFaxApi implements ICredentialType {
   test: ICredentialTestRequest = {
     request: {
       baseURL: 'https://api.singlefax.com',
-      url: '/api/v1/faxes?limit=1',
+      url: '/api/v1/auth-check',
     },
   }
 }

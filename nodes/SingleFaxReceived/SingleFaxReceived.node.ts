@@ -45,7 +45,7 @@ export class SingleFaxReceived implements INodeType {
     if (!apiKey.trim()) {
       throw new NodeOperationError(this.getNode(), 'SingleFax API key is required')
     }
-    const client = createClient({ apiKey })
+    const client = createClient({ apiKey, teamId: String(credentials.teamId || '') })
     let page: ReceivedFaxPage
     try {
       page = await client.request<ReceivedFaxPage>({

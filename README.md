@@ -4,8 +4,8 @@ Get a price before sending, submit a file, check delivery and react to incoming 
 
 ## Install and connect
 
-1. On self-hosted n8n open **Settings → Community nodes → Install** and enter `@singlefax/n8n-nodes-singlefax`. Cloud installation depends on n8n verification.
-2. Create a key in [SingleFax API keys](https://singlefax.com/dashboard/api-keys). Choose only the permissions your workflow needs. Create a **SingleFax API** credential in n8n, paste the key and save. The connection test validates the credential without reading any fax. A successful test does not grant extra scopes.
+1. On **n8n Cloud**, an owner or admin can search for **SingleFax** on the canvas and install the verified community node. If missing, enable verified community nodes and restart the instance. See [installation instructions](https://docs.n8n.io/integrations/community-nodes/installation-and-management/install-verified-community-nodes/). On self-hosted n8n open **Settings → Community nodes → Install** and enter `@singlefax/n8n-nodes-singlefax`.
+2. With a Standard or Business plan, create a key in [SingleFax API keys](https://singlefax.com/dashboard/api-keys). Choose only the permissions your workflow needs. Create a **SingleFax API** credential in n8n, paste the key and save. The connection test validates the credential without reading any fax. A successful test does not grant extra scopes.
 3. For a team inbox, set **Inbox Team ID** to the workspace ID displayed beside the inbound endpoint. Leave it empty for a personal inbox. Configure **Webhook Signing Secret** only for a webhook trigger.
 
 | Resource | Operation | Scope |
@@ -15,7 +15,15 @@ Get a price before sending, submit a file, check delivery and react to incoming 
 | Account | Get Credits | `credits:read` |
 | Inbox | List Received Faxes, Get Received Fax, polling trigger | `inbox:read` |
 
-## Workflows
+## Workflow templates
+
+[Setup guide and previews in 11 languages](https://singlefax.com/n8n). Import a JSON file in a new workflow, follow the notes and select your own credentials.
+
+- [Google Drive PDF to fax](https://singlefax.com/workflows/n8n/drive-fax.json) checks the destination, approval and PDF type. Each approved manual run can incur charges. Reset approval after sending.
+- [Slack inbox alerts](https://singlefax.com/workflows/n8n/slack-inbox.json) posts the event time and inbox link to a private channel. It filters repeat event IDs within the stored history.
+- [Google Sheets delivery log](https://singlefax.com/workflows/n8n/sheets-delivery.json) tracks successful and failed deliveries and updates rows by event ID.
+
+## Basic examples
 
 - [Quote a three-page fax](workflows/quote.json) uses a reserved example number. The result includes billable pages and subtotal in cents. No fax is sent. To use it as an AI Agent tool, connect SingleFax to the Tool port, choose **Fax → Quote**, set the number and pages, and use a read-only credential.
 - [Create and send a text file](workflows/send-fax.json) requires a destination you control. Enter it in international format and review the document before running. Replace the first two processing steps with a file source that supplies binary `data`, or use a public HTTPS URL. Upload the original file, up to 10 MB. A cover page is optional. Some destinations charge when dialing starts. If the result is `awaiting_payment`, finish checkout first. Pass the order `id` to **Get Fax Status**. A queued order is not a delivery confirmation.
